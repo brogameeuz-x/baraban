@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ultimate Spin Wheel</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;font-family:Arial, sans-serif;}
+body{background:#0f172a;color:white;display:flex;flex-direction:column;align-items:center;justify-content:center;height:100vh;gap:20px;}
+canvas{background:#111827;border-radius:50%;box-shadow:0 0 50px rgba(0,0,0,0.7);}
+.controls{display:flex;gap:10px;flex-wrap:wrap;justify-content:center;}
+input, select{padding:10px;border-radius:8px;border:none;outline:none;}
+button{padding:10px 20px;border:none;border-radius:8px;background:#2563eb;color:white;cursor:pointer;font-weight:bold;transition:0.2s;}
+button:hover{background:#1e40af;}
+button.danger{background:#dc2626;}
+button.danger:hover{background:#991b1b;}
+.pointer{position:absolute;top:40px;width:0;height:0;border-left:15px solid transparent;border-right:15px solid transparent;border-bottom:30px solid red;}
+</style>
+</head>
+<body>
+
+<div class="pointer"></div>
+<canvas id="wheel" width="450" height="450"></canvas>
+
+<div class="controls">
+    <input id="itemInput" placeholder="Narsa yoz...">
+    <button onclick="addItem()">Qo‘shish</button>
+    <button onclick="spin()">Aylantir</button>
+</div>
+
+<div class="controls">
+    <select id="itemSelect"></select>
+    <button class="danger" onclick="removeItem()">O‘chirish</button>
+</div>
+
+<audio id="spinSound" src="https://freesound.org/data/previews/216/216090_1979594-lq.mp3"></audio>
+<audio id="winSound" src="https://freesound.org/data/previews/276/276020_5121236-lq.mp3"></audio>
+
+<script>
+class SpinWheel{
+    constructor(canvas){
+        this.canvas=canvas;
+        this.ctx=canvas.getContext("2d");
+        this.items=JSON.parse(localStorage.getItem("wheelItems") || '["Olma","Banana","Gilos"]');
+        this.angle=0;
+        this.velocity=0;
+        this.isSpinning=false;
+        this.friction=0.991;
+        this.colors=["#ef4444","#22c55e","#3b82f6","#f59e0b","#a855f7","#14b8a6"];
+        this.updateSelect();
+        this.animate();
+    }
+
+    draw(){
+        const ctx=this.ctx;
+        const radius=this.canvas.width/2;
+        if(this.items.length===0) return;
+
+        const arc=(2*Math.PI)/this.items.length;
+        ctx.clearRect(0,0,this.canvas.width,this.canvas.height);
+
+        // 3D effect gradient
+        ctx.save();
+        ctx.translate(radius,radius);
+
+        this.items.forEach((item,i)=>{
+            const startAngle=this.angle+i*arc;
+            const endAngle=this.angle+(i+1)*arc;
+
+            const grad=ctx.createRadialGradient(0,0,radius*0.3,0,0,radius);
+            grad.addColorStop(0,'#fff');
+            grad.addColorStop(1,this.colors[i%this.colors.length]);
+            ctx.beginPath();
+            ctx.moveTo(0,0);
+            ctx.arc(0,0,radius,startAngle,endAngle);
+            ctx.fillStyle=grad;
+            ctx.fill();
+
+            // Text
+            ctx.save();
+            ctx.rotate(startAngle+arc/2);
+            ctx.fillStyle="#fff";
+            ctx.font="bold 18px Arial";
+            ctx.fillText(item,radius*0.5,5);
+            ctx.restore();
+        });
+        ctx.restore();
+    }
+
+    spin(){
+        if(this.isSpinning || this.items.length===0) return;
+        this.velocity=Math.random()*0.5+0.8;
+        this.isSpinning=true;
+        document.getElementById("spinSound").play();
+    }
+
+    update(){
+        if(!this.isSpinning) return;
+        this.angle+=this.velocity;
+        this.velocity*=this.friction;
+
+        if(this.velocity<0.002){
+            this.isSpinning=false;
+            this.velocity=0;
+            this.showResult();
+        }
+    }
+
+    showResult(){
+        const arc=(2*Math.PI)/this.items.length;
+        const index=Math.floor(
+            (2*Math.PI-(this.angle%(2*Math.PI)))/arc
+        )%this.items.length;
+        setTimeout(()=>{
+            alert("Tushdi: "+this.items[index]);
+            document.getElementById("winSound").play();
+        },200);
+    }
+
+    addItem(item){
+        if(item.trim()==="") return;
+        this.items.push(item);
+        localStorage.setItem("wheelItems",JSON.stringify(this.items));
+        this.updateSelect();
+    }
+
+    removeItem(index){
+        if(this.isSpinning || this.items.length===0) return;
+        this.items.splice(index,1);
+        localStorage.setItem("wheelItems",JSON.stringify(this.items));
+        this.updateSelect();
+    }
+
+    updateSelect(){
+        const select=document.getElementById("itemSelect");
+        select.innerHTML="";
+        this.items.forEach((item,i)=>{
+            const option=document.createElement("option");
+            option.value=i;
+            option.textContent=item;
+            select.appendChild(option);
+        });
+    }
+
+    animate(){
+        requestAnimationFrame(()=>this.animate());
+        this.update();
+        this.draw();
+    }
+}
+
+const wheel=new SpinWheel(document.getElementById("wheel"));
+
+function addItem(){
+    const input=document.getElementById("itemInput");
+    wheel.addItem(input.value);
+    input.value="";
+}
+
+function spin(){
+    wheel.spin();
+}
+
+function removeItem(){
+    const select=document.getElementById("itemSelect");
+    wheel.removeItem(parseInt(select.value));
+}
+</script>
+
+</body>
+</html>
